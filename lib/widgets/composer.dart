@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 
+import '../media/audio_capture.dart';
 import '../theme.dart';
 import '../util/emoji_data.dart';
 import '../util/mentions.dart';
 import 'emoji_panel.dart';
+import 'toast.dart';
+import 'voice_record_bar.dart';
 
 /// What the "+" menu offers.
 enum AttachChoice { gallery, camera, file }
@@ -18,6 +21,9 @@ class Composer extends StatefulWidget {
     this.onGif,
     this.onTyping,
     this.mentionable = const [],
+    this.onVoice,
+    this.onCircle,
+    this.captureFactory,
   });
 
   final String hint;
@@ -33,6 +39,15 @@ class Composer extends StatefulWidget {
   /// Names offered when the person types "@".
   final List<String> mentionable;
 
+  /// Called with a finished voice message. Null hides the microphone button.
+  final ValueChanged<RecordedClip>? onVoice;
+
+  /// Called to record a video circle. Null hides the circle button.
+  final VoidCallback? onCircle;
+
+  /// Makes the recorder for a voice message; tests pass a fake.
+  final AudioCapture Function()? captureFactory;
+
   @override
   State<Composer> createState() => _ComposerState();
 }
@@ -42,6 +57,7 @@ class _ComposerState extends State<Composer> {
   final _focus = FocusNode();
   bool _emoji = false;
   bool _hasText = false;
+  AudioCapture? _capture; // set while a voice message is being recorded
   MentionQuery? _mention;
   List<String> _suggestions = const [];
 
@@ -92,6 +108,18 @@ class _ComposerState extends State<Composer> {
     if (body.isEmpty) return;
     widget.onSend(body);
     _text.clear();
+  }
+
+  void _startVoice() {
+    _focus.unfocus();
+    setState(() {
+      _emoji = false;
+      _capture = (widget.captureFactory ?? DeviceAudioCapture.new)();
+    });
+  }
+
+  void _stopVoice() {
+    if (mounted) setState(() => _capture = null);
   }
 
   void _toggleEmoji() {
@@ -190,6 +218,18 @@ class _ComposerState extends State<Composer> {
                   ],
                 ),
               ),
+            if (_capture != null)
+              VoiceRecordBar(
+                key: ObjectKey(_capture),
+                capture: _capture!,
+                onCancel: _stopVoice,
+                onError: (text) => showToast(context, text),
+                onDone: (clip) {
+                  _stopVoice();
+                  widget.onVoice?.call(clip);
+                },
+              )
+            else
             Padding(
               padding: const EdgeInsets.fromLTRB(4, 6, 8, 6),
               child: Row(
@@ -259,17 +299,33 @@ class _ComposerState extends State<Composer> {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  AnimatedScale(
-                    scale: _hasText ? 1 : 0.85,
-                    duration: const Duration(milliseconds: 180),
-                    curve: Curves.easeOutBack,
-                    child: IconButton.filled(
-                      key: const Key('send'),
-                      tooltip: 'Send',
-                      onPressed: _hasText ? _send : null,
-                      icon: const Icon(Icons.arrow_upward_rounded),
+                  if (!_hasText && (widget.onVoice != null || widget.onCircle != null)) ...[
+                    if (widget.onCircle != null)
+                      IconButton(
+                        key: const Key('circle'),
+                        tooltip: 'Video message',
+                        icon: const Icon(Icons.videocam_outlined),
+                        onPressed: widget.onCircle,
+                      ),
+                    if (widget.onVoice != null)
+                      IconButton.filled(
+                        key: const Key('mic'),
+                        tooltip: 'Voice message',
+                        icon: const Icon(Icons.mic_rounded),
+                        onPressed: _startVoice,
+                      ),
+                  ] else
+                    AnimatedScale(
+                      scale: _hasText ? 1 : 0.85,
+                      duration: const Duration(milliseconds: 180),
+                      curve: Curves.easeOutBack,
+                      child: IconButton.filled(
+                        key: const Key('send'),
+                        tooltip: 'Send',
+                        onPressed: _hasText ? _send : null,
+                        icon: const Icon(Icons.arrow_upward_rounded),
+                      ),
                     ),
-                  ),
                 ],
               ),
             ),

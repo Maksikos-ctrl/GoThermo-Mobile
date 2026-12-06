@@ -52,6 +52,87 @@ def patch_gradle(text: str) -> str:
     return text
 
 
+def patch_signing(text: str) -> str:
+    """Signs release builds with android/key.properties (made by tool/release_android.sh).
+
+    Without that file the release build is still signed with the debug key, so nothing breaks.
+    R8 shrinking is turned off: it can strip classes the calls and push plugins need.
+    """
+    if "keystoreProps" in text:
+        return text
+    kts = "compileSdk = " in text or 'id("com.android.application")' in text
+    if kts:
+        top = "import java.util.Properties\n\n"
+        header = (
+            "val keystoreProps = Properties().apply {\n"
+            '    val f = rootProject.file("key.properties")\n'
+            "    if (f.exists()) f.inputStream().use { load(it) }\n"
+            "}\n\n"
+        )
+        signing = (
+            "    signingConfigs {\n"
+            '        create("release") {\n'
+            '            if (keystoreProps.containsKey("storeFile")) {\n'
+            '                keyAlias = keystoreProps["keyAlias"] as String\n'
+            '                keyPassword = keystoreProps["keyPassword"] as String\n'
+            '                storeFile = rootProject.file(keystoreProps["storeFile"] as String)\n'
+            '                storePassword = keystoreProps["storePassword"] as String\n'
+            "            }\n"
+            "        }\n"
+            "    }\n\n"
+        )
+        use = ('signingConfig = if (keystoreProps.containsKey("storeFile")) signingConfigs.getByName("release") '
+               'else signingConfigs.getByName("debug")\n            isMinifyEnabled = false\n            isShrinkResources = false')
+        text = re.sub(r'signingConfig\s*=\s*signingConfigs\.getByName\("debug"\)', lambda m: use, text, count=1)
+    else:
+        top = ""
+        header = (
+            "def keystoreProps = new Properties()\n"
+            'def keystoreFile = rootProject.file("key.properties")\n'
+            "if (keystoreFile.exists()) { keystoreFile.withInputStream { keystoreProps.load(it) } }\n\n"
+        )
+        signing = (
+            "    signingConfigs {\n"
+            "        release {\n"
+            "            if (keystoreProps['storeFile']) {\n"
+            "                keyAlias keystoreProps['keyAlias']\n"
+            "                keyPassword keystoreProps['keyPassword']\n"
+            "                storeFile rootProject.file(keystoreProps['storeFile'])\n"
+            "                storePassword keystoreProps['storePassword']\n"
+            "            }\n"
+            "        }\n"
+            "    }\n\n"
+        )
+        use = ("signingConfig keystoreProps['storeFile'] ? signingConfigs.release : signingConfigs.debug\n"
+               "            minifyEnabled false\n            shrinkResources false")
+        text = re.sub(r'signingConfig\s+signingConfigs\.debug', lambda m: use, text, count=1)
+    if "buildTypes {" not in text:
+        return text
+    text = text.replace("    buildTypes {", signing + "    buildTypes {", 1)
+    # Gradle wants the plugins block first, so the helper goes right after it.
+    m = re.search(r"^plugins \{.*?^\}\n", text, re.M | re.S)
+    if not m:
+        return text
+    return top + text[: m.end()] + "\n" + header + text[m.end():]
+
+
+MIN_SDK = 24
+
+
+def patch_min_sdk(text: str) -> str:
+    """Recording voice messages and circles (record, camera) needs Android 7.0 (API 24)."""
+    if f"maxOf(flutter.minSdkVersion, {MIN_SDK})" in text or f"Math.max(flutter.minSdkVersion, {MIN_SDK})" in text:
+        return text
+    def raise_literal(m):
+        return m.group(0) if int(m.group(2)) >= MIN_SDK else f"{m.group(1)}{MIN_SDK}"
+
+    text = re.sub(r"(minSdk(?:Version)?\s*=?\s*)(\d+)", raise_literal, text, count=1)
+    kts = re.sub(r"minSdk\s*=\s*flutter\.minSdkVersion", f"minSdk = maxOf(flutter.minSdkVersion, {MIN_SDK})", text, count=1)
+    if kts != text:
+        return kts
+    return re.sub(r"minSdkVersion\s+flutter\.minSdkVersion", f"minSdkVersion Math.max(flutter.minSdkVersion, {MIN_SDK})", text, count=1)
+
+
 GMS_VERSION = "4.4.2"
 
 
@@ -97,9 +178,9 @@ def patch_ios(text: str) -> str:
     text = add_key(text, "NSPhotoLibraryUsageDescription",
                    "<string>Choose pictures to send and to use as your profile picture.</string>")
     text = add_key(text, "NSCameraUsageDescription",
-                   "<string>Take a photo to send in a chat, or show yourself in a video call.</string>")
+                   "<string>Take a photo, record a video message, or show yourself in a video call.</string>")
     text = add_key(text, "NSMicrophoneUsageDescription",
-                   "<string>The microphone is used for voice and video calls.</string>")
+                   "<string>The microphone is used for calls, voice messages and video messages.</string>")
     client = os.environ.get("GOOGLE_IOS_CLIENT_ID", "").strip()
     if client.endswith(".apps.googleusercontent.com") and "GIDClientID" not in text:
         reversed_id = "com.googleusercontent.apps." + client[: -len(".apps.googleusercontent.com")]
@@ -152,6 +233,8 @@ if __name__ == "__main__":
     for name in ("build.gradle.kts", "build.gradle"):
         if (root / "android/app" / name).exists():
             edit(root / "android/app" / name, patch_gradle)
+            edit(root / "android/app" / name, patch_signing)
+            edit(root / "android/app" / name, patch_min_sdk)
             if (root / "android/app/google-services.json").exists():
                 edit(root / "android/app" / name, patch_app_gradle_plugin)
             break

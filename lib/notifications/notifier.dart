@@ -8,7 +8,8 @@ abstract class Notifier {
   /// Asks the person for permission (Android 13+ and iOS); true when allowed.
   Future<bool> requestPermission();
 
-  Future<void> show({required int id, required String title, required String body, String? payload});
+  /// [ring] is for an incoming call: it uses the loud "Calls" channel.
+  Future<void> show({required int id, required String title, required String body, String? payload, bool ring = false});
 
   Future<void> cancel(int id);
 
@@ -20,7 +21,7 @@ abstract class Notifier {
 
 /// Shows nothing; remembers what it was asked to show (tests).
 class SilentNotifier implements Notifier {
-  final List<({int id, String title, String body, String? payload})> shown = [];
+  final List<({int id, String title, String body, String? payload, bool ring})> shown = [];
   final List<int> cancelled = [];
   bool allowed = true;
   int permissionAsked = 0;
@@ -38,8 +39,8 @@ class SilentNotifier implements Notifier {
   }
 
   @override
-  Future<void> show({required int id, required String title, required String body, String? payload}) async {
-    shown.add((id: id, title: title, body: body, payload: payload));
+  Future<void> show({required int id, required String title, required String body, String? payload, bool ring = false}) async {
+    shown.add((id: id, title: title, body: body, payload: payload, ring: ring));
   }
 
   @override

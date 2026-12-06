@@ -81,6 +81,7 @@ class NotificationCenter {
         id: callNotificationId,
         title: 'Incoming call',
         body: '${k.remote ?? 'Someone'} is calling you',
+        ring: true,
       ));
     }
     if (!ringing && _ringing) unawaited(notifier.cancel(callNotificationId));

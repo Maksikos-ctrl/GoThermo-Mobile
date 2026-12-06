@@ -63,6 +63,22 @@ The phone gets a Google access token and the server's `LoginWithGoogleToken` che
 
 **Sign up with Google** (Create account tab) makes a new account; **Sign in with Google** only signs into an existing one.
 
+## Voice messages and video circles
+
+With an empty message box the right side shows a camera and a microphone button (the send arrow comes back when you type).
+
+- **Voice message**: tap the microphone. The box turns into a recording bar with delete, the time, pause / resume and send. Up to 5 minutes. Recorded as AAC (`.m4a`).
+- **Video circle**: tap the camera. A full-screen round preview with a ring that fills up to 60 seconds, and three buttons: delete, pause / resume, send. Recorded from the front camera as `.mp4`.
+- **Playing**: a voice message has play / pause, a bar you can tap or drag to jump anywhere, and a speed button (1x, 1.5x, 2x). A circle plays when you tap it and has the same bar below. Only one plays at a time.
+
+They are ordinary file messages. The kind and the length are in the file name, the same way the web app writes them, so phone and web understand each other and the server needs no change:
+
+```
+voice-1733400000-12s.m4a      circle-1733400000-34s.mp4
+```
+
+The `camera` package is pinned to 0.10.5+9 (the Camera2 version): newer ones use CameraX, which does not compile with the current Gradle. `record` is 6.x (5.x breaks its Linux part). Android needs API 24 (Android 7) for recording; `python3 tool/patch_platforms.py` raises `minSdk` for you and the microphone / camera permissions are already there. On iOS the usage texts are added by the same script. Voice messages and circles recorded in the browser are `.webm`: Android plays them, iOS cannot yet.
+
 ## Calls and the server
 
 Calls go peer to peer. Across different networks (phone on mobile data, laptop on Wi-Fi) they need a TURN relay, which the server hands out through `GetIceServers`. On the server this means a `coturn` container and, in `.env`, a `TURN_SECRET`. Open these ports in the firewall / AWS security group: UDP and TCP `3478`, UDP `49152-49252`.
@@ -70,6 +86,8 @@ Calls go peer to peer. Across different networks (phone on mobile data, laptop o
 ## Notifications
 
 **App in the background.** A system notification appears when a message arrives or a call rings, and goes away when you come back. Messages in the channel you are looking at, your own messages and thread updates stay silent. Android 13+ and iOS ask for permission at launch.
+
+**App in the background.** For the first 10 seconds the connection stays open and the app shows the notification itself. After that, when push is set up, the app hangs up on the server on purpose, so the server sees the phone as offline and sends a push (a frozen background connection would otherwise swallow messages and calls). It reconnects when you open the app, and never hangs up during a call.
 
 **App closed (push).** The phone registers its Firebase token with the server (`RegisterDevice`), and the server sends a push through Firebase Cloud Messaging when you have no live connection: every message in a direct message or private channel, messages that `@mention` you in a public channel, and incoming calls. Tapping the push opens the channel.
 
@@ -79,6 +97,25 @@ Set-up, once:
 3. Server: `GOTHERMO_PUSH_PREVIEW=0` keeps message text out of notifications (they say "New message"). With the default, the text passes through Google's servers.
 
 Without `google-services.json` the app builds and works, just without push; a server without the key sends none.
+
+## Website
+
+`docs/` is a one-page site (GitHub Pages: repository Settings, Pages, branch `master`, folder `/docs`). Its download button points to the asset `GoThermo-android.apk` of the latest release.
+
+## Release build (Android)
+
+```bash
+bash tool/release_android.sh
+```
+
+The first run makes a signing key (`android/upload-keystore.jks`) and `android/key.properties` (both ignored by git), prints the key's SHA-1 and builds `build/app/outputs/flutter-apk/app-release.apk`. **Back up the two key files**: with a different key, phones that already have the app must uninstall it first. For Google sign-in on release builds, add the printed SHA-1 to the Android client in Google Cloud (Credentials) and to the app in Firebase (Project settings → Your apps). Release builds do not shrink code (R8 off) so calls and push keep working.
+
+To publish it, make a release on GitHub with the APK attached under the name `GoThermo-android.apk` (the website links to that name):
+
+```bash
+cp build/app/outputs/flutter-apk/app-release.apk /tmp/GoThermo-android.apk
+gh release create v0.10.0 /tmp/GoThermo-android.apk --title "v0.10.0" --notes "Voice messages and video circles"
+```
 
 ## How it fits together
 

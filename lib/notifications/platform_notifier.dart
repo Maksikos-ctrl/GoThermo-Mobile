@@ -40,6 +40,15 @@ class PlatformNotifier implements Notifier {
             description: 'New messages and incoming calls',
             importance: Importance.high,
           ));
+      await _plugin
+          .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
+          ?.createNotificationChannel(const AndroidNotificationChannel(
+            'calls',
+            'Calls',
+            description: 'Incoming calls ring like a phone',
+            importance: Importance.max,
+            audioAttributesUsage: AudioAttributesUsage.notificationRingtone,
+          ));
       _ready = true;
     } on Object {
       _ready = false; // no notifications on this device; the app works without
@@ -64,7 +73,7 @@ class PlatformNotifier implements Notifier {
   }
 
   @override
-  Future<void> show({required int id, required String title, required String body, String? payload}) async {
+  Future<void> show({required int id, required String title, required String body, String? payload, bool ring = false}) async {
     await init();
     if (!_ready) return;
     try {
@@ -72,17 +81,30 @@ class PlatformNotifier implements Notifier {
         id,
         title,
         body,
-        const NotificationDetails(
-          android: AndroidNotificationDetails(
-            'messages',
-            'Messages',
-            channelDescription: 'New messages and incoming calls',
-            importance: Importance.high,
-            priority: Priority.high,
-            category: AndroidNotificationCategory.message,
-          ),
-          iOS: DarwinNotificationDetails(presentAlert: true, presentSound: true),
-          macOS: DarwinNotificationDetails(presentAlert: true, presentSound: true),
+        NotificationDetails(
+          android: ring
+              ? const AndroidNotificationDetails(
+                  'calls',
+                  'Calls',
+                  channelDescription: 'Incoming calls ring like a phone',
+                  importance: Importance.max,
+                  priority: Priority.max,
+                  category: AndroidNotificationCategory.call,
+                  visibility: NotificationVisibility.public,
+                  audioAttributesUsage: AudioAttributesUsage.notificationRingtone,
+                  ongoing: true,
+                  autoCancel: false,
+                )
+              : const AndroidNotificationDetails(
+                  'messages',
+                  'Messages',
+                  channelDescription: 'New messages and incoming calls',
+                  importance: Importance.high,
+                  priority: Priority.high,
+                  category: AndroidNotificationCategory.message,
+                ),
+          iOS: const DarwinNotificationDetails(presentAlert: true, presentSound: true),
+          macOS: const DarwinNotificationDetails(presentAlert: true, presentSound: true),
         ),
         payload: payload,
       );

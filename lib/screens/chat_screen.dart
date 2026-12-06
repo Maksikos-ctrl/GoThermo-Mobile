@@ -1,10 +1,13 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../media/audio_capture.dart';
 import '../models/message.dart';
+import 'circle_record_screen.dart';
 import 'decisions_screen.dart';
 import 'pinned_screen.dart';
 import 'thread_screen.dart';
@@ -12,6 +15,7 @@ import '../state/chat_controller.dart';
 import '../theme.dart';
 import '../util/mime.dart';
 import '../util/time_format.dart';
+import '../util/voice_message.dart';
 import '../widgets/avatar.dart';
 import '../widgets/composer.dart';
 import '../widgets/connection_banner.dart';
@@ -119,6 +123,32 @@ class _ChatScreenState extends State<ChatScreen> {
     }
   }
 
+  Future<void> _circle() async {
+    final clip = await Navigator.of(context).push<RecordedClip>(
+      MaterialPageRoute<RecordedClip>(fullscreenDialog: true, builder: (_) => const CircleRecordScreen()),
+    );
+    if (clip != null && mounted) await _sendRecording(RecordKind.circle, clip);
+  }
+
+  /// Sends a voice message or circle as a file named `voice-<time>-<seconds>s.m4a`
+  /// (the web app writes the same), then deletes the temporary file.
+  Future<void> _sendRecording(RecordKind kind, RecordedClip clip) async {
+    final file = File(clip.path);
+    try {
+      final ext = extensionOf(clip.path, fallback: kind == RecordKind.voice ? 'm4a' : 'mp4');
+      final name = recordingFileName(kind, ext, clip.seconds);
+      await _upload(await file.readAsBytes(), name, recordingMime(kind, name));
+    } on Object {
+      if (mounted) showToast(context, 'Could not send the recording');
+    } finally {
+      try {
+        if (await file.exists()) await file.delete();
+      } on Object {
+        // A leftover temporary file does no harm.
+      }
+    }
+  }
+
   Future<void> _sendPicked(XFile? picked) async {
     if (picked == null) return;
     await _upload(await picked.readAsBytes(), picked.name, picked.mimeType);
@@ -169,6 +199,8 @@ class _ChatScreenState extends State<ChatScreen> {
                 onSend: _send,
                 onAttach: _attach,
                 onGif: chat.gifsEnabled ? _gif : null,
+                onVoice: (clip) => _sendRecording(RecordKind.voice, clip),
+                onCircle: _circle,
               ),
             ],
           ),

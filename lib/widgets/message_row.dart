@@ -6,10 +6,12 @@ import '../theme.dart';
 import '../util/gif_url.dart';
 import '../util/mentions.dart';
 import '../util/time_format.dart';
+import '../util/voice_message.dart';
 import 'avatar.dart';
 import 'avatar_color.dart';
 import 'file_views.dart';
 import 'markdown_text.dart';
+import 'media_views.dart';
 import 'toast.dart';
 
 /// One message in the chat: avatar and name (when [showHeader]), the content,
@@ -114,11 +116,16 @@ class MessageRow extends StatelessWidget {
 
   Widget _content(BuildContext context) {
     if (message.isFile) {
+      final media = mediaInfo(message.fileName, message.mimeType);
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 2),
-        child: message.isImageFile
-            ? ChatImage(chat: chat, message: message)
-            : FileChip(chat: chat, message: message),
+        child: media != null
+            ? (media.kind == RecordKind.voice
+                ? VoiceBubble(chat: chat, message: message, info: media)
+                : CircleBubble(chat: chat, message: message, info: media))
+            : message.isImageFile
+                ? ChatImage(chat: chat, message: message)
+                : FileChip(chat: chat, message: message),
       );
     }
     final gif = gifUrlOf(message.text);
