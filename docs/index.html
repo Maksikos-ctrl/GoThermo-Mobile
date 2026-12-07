@@ -2,6 +2,9 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="GoThermo for Android: the team chat in your pocket. Channels, threads, voice and video messages, calls and push notifications.">
 <title>GoThermo for Android</title>
+<link rel="icon" href="logo.png">
+<meta property="og:title" content="GoThermo for Android">
+<meta property="og:description" content="The team chat in your pocket: channels, threads, voice and video messages, calls, push.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -123,6 +126,17 @@ footer a { text-decoration: none; }
 footer a:hover { color: var(--fg); }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 
+
+/* gallery */
+.gallery { display: flex; gap: 20px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 8px 4px 24px; margin-top: 32px; -webkit-overflow-scrolling: touch; }
+.gallery figure { margin: 0; flex: none; width: min(250px, 68vw); scroll-snap-align: start; }
+.gallery img { display: block; width: 100%; height: auto; border-radius: 26px; border: 1px solid var(--line); background: var(--bg-2); box-shadow: 0 24px 60px -28px rgba(0,0,0,.6); }
+.gallery figcaption { font-size: 14px; color: var(--muted); margin-top: 12px; text-align: center; }
+/* download card states */
+.dl a.main { border-color: var(--accent); background: linear-gradient(160deg, var(--accent-soft), var(--bg-2)); }
+.dl a.main strong::before { content: "\2193  "; color: var(--accent); }
+.dl .meta { font: 400 13px var(--mono); color: var(--muted); }
+
 /* phone mock */
 .compose { margin-top: auto; border: 1px solid var(--line); border-radius: 22px; padding: 9px 14px; font-size: 13px; color: var(--muted); display: flex; justify-content: space-between; }
 .hero-grid { display: grid; grid-template-columns: 1.3fr 1fr; gap: 40px; align-items: center; }
@@ -146,6 +160,7 @@ footer a:hover { color: var(--fg); }
     <a class="brand" href="#top"><span class="mark">GT</span>GoThermo</a>
     <div class="links">
       <a class="hide-s" href="#features">Features</a>
+      <a class="hide-s" href="#screens">Screenshots</a>
       <a class="hide-s" href="#download">Download</a>
       <a class="hide-s" href="#roadmap">Roadmap</a>
       <a href="https://github.com/Maksikos-ctrl/GoThermo-Mobile">GitHub</a>
@@ -159,7 +174,7 @@ footer a:hover { color: var(--fg); }
         <h1>Your team chat, in your pocket.</h1>
         <p class="lead">GoThermo for Android connects to your own GoThermo server. Channels, threads, voice and video messages, calls and push notifications that arrive even when the app is closed.</p>
         <div class="cta">
-          <a class="btn primary" href="#download">Download the APK</a>
+          <a class="btn primary apk-link" href="https://github.com/Maksikos-ctrl/GoThermo-Mobile/releases">Download the APK</a>
           <a class="btn" href="https://github.com/Maksikos-ctrl/GoThermo-Mobile">View source</a>
           <small>Android 7.0+ · Flutter</small>
         </div>
@@ -190,6 +205,22 @@ footer a:hover { color: var(--fg); }
     </div>
   </section>
 
+  <section id="screens">
+    <div class="narrow">
+      <div class="eyebrow">Screenshots</div>
+      <h2>Here is how it looks.</h2>
+    </div>
+    <div class="gallery">
+      <figure><img src="screenshots/01-chats.png" alt="Channels and direct messages" loading="lazy"><figcaption>Channels and direct messages</figcaption></figure>
+      <figure><img src="screenshots/02-chat.png" alt="A channel with messages and reactions" loading="lazy"><figcaption>Messages, reactions, mentions</figcaption></figure>
+      <figure><img src="screenshots/03-voice.png" alt="Recording a voice message" loading="lazy"><figcaption>Voice messages</figcaption></figure>
+      <figure><img src="screenshots/04-circle.png" alt="Recording a video circle" loading="lazy"><figcaption>Video circles</figcaption></figure>
+      <figure><img src="screenshots/05-thread.png" alt="A thread" loading="lazy"><figcaption>Threads</figcaption></figure>
+      <figure><img src="screenshots/06-call.png" alt="A video call" loading="lazy"><figcaption>Calls</figcaption></figure>
+      <figure><img src="screenshots/07-themes.png" alt="Appearance settings" loading="lazy"><figcaption>Themes and accent colours</figcaption></figure>
+    </div>
+  </section>
+
   <section id="download">
     <div class="narrow">
       <div class="eyebrow">Download</div>
@@ -197,7 +228,7 @@ footer a:hover { color: var(--fg); }
       <p class="muted">Every tagged version is attached to a release on GitHub as a signed APK. Download it on your phone, open it, and allow installing from your browser if Android asks.</p>
     </div>
     <div class="dl">
-      <a href="https://github.com/Maksikos-ctrl/GoThermo-Mobile/releases/latest/download/GoThermo-android.apk"><strong>Android</strong><span>GoThermo-android.apk</span></a>
+      <a class="main apk-link" id="apk" href="https://github.com/Maksikos-ctrl/GoThermo-Mobile/releases"><strong>Android APK</strong><span id="apk-name">GoThermo-android.apk</span><span class="meta" id="apk-meta">Looking for the latest version…</span></a>
       <a href="https://github.com/Maksikos-ctrl/GoThermo-Mobile/releases"><strong>All versions</strong><span>GitHub releases</span></a>
     </div>
     <div class="narrow">
@@ -227,4 +258,34 @@ footer a:hover { color: var(--fg); }
     <span><a href="https://github.com/Maksikos-ctrl/GoThermo-Mobile">GitHub</a> · <a href="https://github.com/Maksikos-ctrl/GoThermo-Mobile/releases">Releases</a> · <a href="https://github.com/Maksikos-ctrl/GoThermo">Desktop and server</a></span>
   </footer>
 </div>
+<script>
+/* Screenshots: drop the ones that are missing; hide the section if none are there. */
+(function () {
+  var sec = document.getElementById('screens');
+  var figs = sec.querySelectorAll('figure');
+  var left = figs.length;
+  function gone(f) { f.remove(); if (--left === 0) { sec.remove(); var l = document.querySelector('a[href="#screens"]'); if (l) l.remove(); } }
+  figs.forEach(function (f) {
+    var img = f.querySelector('img');
+    img.addEventListener('error', function () { gone(f); });
+    if (img.complete && img.naturalWidth === 0) gone(f);
+  });
+})();
+/* Download: ask GitHub for the latest release and point the buttons at the real APK file. */
+(function () {
+  var meta = document.getElementById('apk-meta'), name = document.getElementById('apk-name');
+  fetch('https://api.github.com/repos/Maksikos-ctrl/GoThermo-Mobile/releases/latest', { headers: { Accept: 'application/vnd.github+json' } })
+    .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(function (rel) {
+      var a = (rel.assets || []).filter(function (x) { return /\.apk$/i.test(x.name); })[0];
+      if (!a) throw new Error('no apk');
+      document.querySelectorAll('.apk-link').forEach(function (el) { el.href = a.browser_download_url; });
+      name.textContent = a.name;
+      var mb = (a.size / 1048576).toFixed(1) + ' MB';
+      var d = new Date(rel.published_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+      meta.textContent = rel.tag_name + ' · ' + mb + ' · ' + d;
+    })
+    .catch(function () { meta.textContent = 'No APK published yet, open the releases page'; });
+})();
+</script>
 </body></html>
