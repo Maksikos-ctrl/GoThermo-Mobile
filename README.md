@@ -2,6 +2,8 @@
 
 The iOS and Android app for [GoThermo](https://github.com/Maksikos-ctrl/GoThermo), the team chat with channels, direct messages, threads, decisions and calls. Written in Flutter.
 
+**Website and downloads: https://maksikos-ctrl.github.io/GoThermo-Mobile/** · [Releases](https://github.com/Maksikos-ctrl/GoThermo-Mobile/releases)
+
 It is one more client of the same GoThermo server the web and desktop apps use: same accounts, same `POST /rpc/<Method>` API, same `/ws` live events. It never talks to Postgres or Redis directly.
 
 ## Features
@@ -99,6 +101,8 @@ Set-up, once:
 Without `google-services.json` the app builds and works, just without push; a server without the key sends none.
 
 ## Website
+
+<https://maksikos-ctrl.github.io/GoThermo-Mobile/>
 
 `docs/` is a one-page site (GitHub Pages: repository Settings, Pages, branch `master`, folder `/docs`). Its download button points to the asset `GoThermo-android.apk` of the latest release.
 
